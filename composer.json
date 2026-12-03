@@ -81,10 +81,7 @@
         "laravel": {
             "providers": [
                 "JkOster\\CollectionTrend\\CollectionTrendServiceProvider"
-            ],
-            "aliases": {
-                "CollectionTrend": "JkOster\\CollectionTrend\\Facades\\CollectionTrend"
-            }
+            ]
         }
     },
     "minimum-stability": "dev",
