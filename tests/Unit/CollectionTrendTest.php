@@ -2,6 +2,7 @@
 
 namespace JkOster\CollectionTrend\Tests;
 
+use Error;
 use Illuminate\Support\Carbon;
 use JkOster\CollectionTrend\CollectionTrend;
 use JkOster\CollectionTrend\CollectionTrendValue;
@@ -394,6 +395,174 @@ class CollectionTrendTest extends TestCase
                 aggregate: 3,
             ),
         ], $trend);
+    }
+
+    public function test_count_with_wildcard_uses_the_custom_filler(): void
+    {
+        $trend = CollectionTrend::make(self::$collection)
+            ->between(
+                start: Carbon::parse('2022-01-02'),
+                end: Carbon::parse('2022-01-05'),
+            )
+            ->perDay()
+            ->count('*', -1)
+            ->toArray();
+
+        $this->assertEquals([
+            new CollectionTrendValue(date: '2022-01-02', aggregate: 3),
+            new CollectionTrendValue(date: '2022-01-03', aggregate: 3),
+            new CollectionTrendValue(date: '2022-01-04', aggregate: -1),
+            new CollectionTrendValue(date: '2022-01-05', aggregate: 3),
+        ], $trend);
+    }
+
+    public function test_count_with_a_column_uses_the_custom_filler(): void
+    {
+        $trend = CollectionTrend::make(self::$collection)
+            ->between(
+                start: Carbon::parse('2022-01-02'),
+                end: Carbon::parse('2022-01-05'),
+            )
+            ->perDay()
+            ->count('value', -1)
+            ->toArray();
+
+        $this->assertEquals([
+            new CollectionTrendValue(date: '2022-01-02', aggregate: 3),
+            new CollectionTrendValue(date: '2022-01-03', aggregate: 3),
+            new CollectionTrendValue(date: '2022-01-04', aggregate: -1),
+            new CollectionTrendValue(date: '2022-01-05', aggregate: 3),
+        ], $trend);
+    }
+
+    public function test_monthly_buckets_stay_contiguous_when_the_range_starts_mid_month(): void
+    {
+        $trend = CollectionTrend::make([])
+            ->between(
+                start: Carbon::parse('2022-01-31'),
+                end: Carbon::parse('2022-04-30'),
+            )
+            ->perMonth()
+            ->count()
+            ->toArray();
+
+        $this->assertEquals([
+            new CollectionTrendValue(date: '2022-01', aggregate: 0),
+            new CollectionTrendValue(date: '2022-02', aggregate: 0),
+            new CollectionTrendValue(date: '2022-03', aggregate: 0),
+            new CollectionTrendValue(date: '2022-04', aggregate: 0),
+        ], $trend);
+    }
+
+    public function test_weekly_buckets_include_the_partial_iso_week_at_the_end_of_a_sunday_start_range(): void
+    {
+        $trend = CollectionTrend::make([])
+            ->between(
+                start: Carbon::parse('2022-01-02'),
+                end: Carbon::parse('2022-01-20'),
+            )
+            ->perWeek()
+            ->count()
+            ->toArray();
+
+        $this->assertEquals([
+            new CollectionTrendValue(date: '2021-W52', aggregate: 0),
+            new CollectionTrendValue(date: '2022-W01', aggregate: 0),
+            new CollectionTrendValue(date: '2022-W02', aggregate: 0),
+            new CollectionTrendValue(date: '2022-W03', aggregate: 0),
+        ], $trend);
+    }
+
+    public function test_a_range_with_an_end_before_the_start_has_no_placeholders(): void
+    {
+        $trend = CollectionTrend::make(self::$collection)
+            ->between(
+                start: Carbon::parse('2022-01-05'),
+                end: Carbon::parse('2022-01-02'),
+            )
+            ->perDay()
+            ->count()
+            ->toArray();
+
+        $this->assertEquals([
+            new CollectionTrendValue(date: '2022-01-02', aggregate: 3),
+            new CollectionTrendValue(date: '2022-01-03', aggregate: 3),
+            new CollectionTrendValue(date: '2022-01-05', aggregate: 3),
+        ], $trend);
+    }
+
+    public function test_value_column_normalizes_strings_null_and_booleans(): void
+    {
+        $collection = [
+            ['created_at' => '2022-01-02', 'value' => '12.5'],
+            ['created_at' => '2022-01-02', 'value' => 'not-a-number'],
+            ['created_at' => '2022-01-02', 'value' => true],
+            ['created_at' => '2022-01-02', 'value' => false],
+            ['created_at' => '2022-01-02', 'value' => null],
+        ];
+
+        $trend = CollectionTrend::make($collection)
+            ->between(
+                start: Carbon::parse('2022-01-02'),
+                end: Carbon::parse('2022-01-02'),
+            )
+            ->perDay()
+            ->sum('value')
+            ->toArray();
+
+        $this->assertSame(13.5, $trend[0]->aggregate);
+    }
+
+    public function test_value_closure_normalizes_strings_null_and_booleans(): void
+    {
+        $collection = [
+            ['created_at' => '2022-01-02', 'value' => '12.5'],
+            ['created_at' => '2022-01-02', 'value' => 'not-a-number'],
+            ['created_at' => '2022-01-02', 'value' => true],
+            ['created_at' => '2022-01-02', 'value' => false],
+            ['created_at' => '2022-01-02', 'value' => null],
+        ];
+
+        $trend = CollectionTrend::make($collection)
+            ->between(
+                start: Carbon::parse('2022-01-02'),
+                end: Carbon::parse('2022-01-02'),
+            )
+            ->perDay()
+            ->sum(fn (array $item) => $item['value'])
+            ->toArray();
+
+        $this->assertSame(13.5, $trend[0]->aggregate);
+    }
+
+    public function test_date_column_closure_returning_null_throws_the_invalid_date_column_error(): void
+    {
+        $this->expectException(Error::class);
+        $this->expectExceptionMessage('Invalid date column: Closure. Defined date column did not match any column in the collection item or returned null.');
+
+        CollectionTrend::make(self::$collection)
+            ->between(
+                start: Carbon::parse('2022-01-02'),
+                end: Carbon::parse('2022-01-05'),
+            )
+            ->dateColumn(fn (array $item) => null)
+            ->perDay()
+            ->count();
+    }
+
+    public function test_date_column_closure_returning_a_non_date_value_throws_the_invalid_date_column_error(): void
+    {
+        $this->expectException(Error::class);
+        $this->expectExceptionMessage('Invalid date column: Closure. Expected a date string or DateTimeInterface instance, array given.');
+
+        CollectionTrend::make(self::$collection)
+            ->between(
+                start: Carbon::parse('2022-01-02'),
+                end: Carbon::parse('2022-01-05'),
+            )
+            ->dateColumn(fn (array $item) => ['2022-01-02'])
+            ->perDay()
+            ->count();
     }
 
     public function test_collection_trend_value_column_closure(): void

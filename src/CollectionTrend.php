@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Carbon\CarbonPeriod;
 use Closure;
+use DateTimeInterface;
 use Error;
 use Illuminate\Support\Collection;
 use JkOster\CollectionTrend\CollectionTrendValue as TrendValue;
@@ -114,24 +115,54 @@ class CollectionTrend implements ITrend
         }
 
         if (! $itemDate) {
-            throw new Error('Invalid date column: "'.$this->dateColumn.'". Defined date column did not match any column in the collection item or returned null.');
+            throw new Error('Invalid date column: '.$this->getDateColumnDescription().'. Defined date column did not match any column in the collection item or returned null.');
         }
 
-        if (! $itemDate instanceof CarbonInterface) {
-            $itemDate = Carbon::parse($itemDate);
+        if ($itemDate instanceof CarbonInterface) {
+            return $itemDate;
         }
 
-        return $itemDate;
+        if (! is_string($itemDate) && ! is_int($itemDate) && ! is_float($itemDate) && ! $itemDate instanceof DateTimeInterface) {
+            throw new Error('Invalid date column: '.$this->getDateColumnDescription().'. Expected a date string or DateTimeInterface instance, '.get_debug_type($itemDate).' given.');
+        }
+
+        return Carbon::parse($itemDate);
     }
 
-    protected function getItemValue($item): int|float|null|bool
+    protected function getDateColumnDescription(): string
+    {
+        return $this->dateColumn instanceof Closure ? 'Closure' : '"'.$this->dateColumn.'"';
+    }
+
+    protected function getItemValue($item): int|float|null
     {
         if ($this->valueColumn instanceof Closure) {
             $valueClosure = $this->valueColumn;
 
-            return $valueClosure($item);
-        } elseif (is_string($this->valueColumn)) {
-            return is_array($item) ? $item[$this->valueColumn] : $item->{$this->valueColumn};
+            return $this->normalizeValue($valueClosure($item));
+        }
+
+        if (is_string($this->valueColumn)) {
+            $value = is_array($item) ? $item[$this->valueColumn] : $item->{$this->valueColumn};
+
+            return $this->normalizeValue($value);
+        }
+
+        return null;
+    }
+
+    protected function normalizeValue(mixed $value): int|float|null
+    {
+        if (is_bool($value)) {
+            return (int) $value;
+        }
+
+        if (is_int($value) || is_float($value)) {
+            return $value;
+        }
+
+        if (is_string($value) && is_numeric($value)) {
+            return $value + 0;
         }
 
         return null;
@@ -160,12 +191,31 @@ class CollectionTrend implements ITrend
 
     public function getDatePeriod(): Collection
     {
+        if ($this->end->lessThan($this->start)) {
+            return collect();
+        }
+
         return collect(
             CarbonPeriod::between(
-                $this->start,
+                $this->startOfInterval($this->start),
                 $this->end,
             )->interval("1 {$this->interval}")
         );
+    }
+
+    protected function startOfInterval(CarbonInterface $date): CarbonInterface
+    {
+        $date = $date->copy();
+
+        return match ($this->interval) {
+            'minute' => $date->startOfMinute(),
+            'hour' => $date->startOfHour(),
+            'day' => $date->startOfDay(),
+            'week' => $date->startOfWeek(CarbonInterface::MONDAY),
+            'month' => $date->startOfMonth(),
+            'year' => $date->startOfYear(),
+            default => throw new Error('Invalid interval: '.$this->interval.'. Available intervals: "minute", "hour", "day", "week", "month", "year".')
+        };
     }
 
     protected function getCarbonDateIsoFormat(): string
@@ -243,10 +293,10 @@ class CollectionTrend implements ITrend
     public function count(string|Closure $column = '*', int $filler = 0): Collection
     {
         if ($column == '*') {
-            return $this->aggregate(null, 'count', 0);
+            return $this->aggregate(null, 'count', $filler);
         }
 
-        return $this->aggregate($column, 'count');
+        return $this->aggregate($column, 'count', $filler);
     }
 
     public function median(string|Closure $column, int $filler = 0): Collection
