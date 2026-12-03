@@ -1,77 +1,91 @@
 ---
-title: "Docs"
-description: "Generate trends from laravel collections. Easily create charts or reports."
-home: false
-footer: "Made with ❤️ by <a href='https://jakobosterberger.com'>Jakob Osterberger</a> (c) 2024"
+type: Guide
+title: Collection Trend for laravel
+description: Generate trends from laravel collections and turn them into chart labels and values.
+resource: src/CollectionTrend.php
+tags: [laravel, collections, trends, charts]
+timestamp: 2026-12-03T18:00:00+01:00
+home: true
+heroText: Collection Trend for laravel
+tagline: One dated point per interval, with missing buckets filled.
+footer: "Made by <a href='https://jakobosterberger.com'>Jakob Osterberger</a> (c) 2026"
 footerHtml: true
 actions:
   - text: Get Started
-    link: "/#installation-setup"
+    link: "/#installation"
     type: primary
   - text: Usage Guide
     link: "/usage.html"
     type: secondary
 features:
-  - title: Simplicity
-    details: Easy to use fluent API for creating trends and reports with sensible defaults.
-  - title: Flexibility
-    details: Can be used from simple trends up to complex reporting analysis through using Closures.
-  - title: Compatible
-    details: Package is to the biggest part compatible with the Laravel-Trend package.
+  - title: Collections first
+    details: Accepts arrays and Collection instances, including models you have already loaded. No database connection is required.
+  - title: Gaps filled
+    details: Returns one point per interval, including intervals with no data. The default filler is 0.
+  - title: Columns or Closures
+    details: Reads the date and the value from a column name or from a Closure when the data needs mapping first.
 next:
   text: Usage Guide
   link: /usage.html
 ---
 
-## Why?
+## Why
 
-Most applications require charts or reports to be generated. Doing this over again, and again can be a painful process. For this reason I've created a fluent Laravel package to solve this problem.
+A chart needs a fixed grid of dates. A collection usually has gaps, and grouping it by hand takes the same few steps every time. This package builds that grid, groups the items into it, and fills the empty buckets.
 
-This package is heavily inspired by [laravel-trend](https://github.com/Flowframe/laravel-trend) and exhibits for the biggest part exactly the same API for creating trends, however it operates on collections instead of models.
+It follows the API of [flowframe/laravel-trend](https://github.com/Flowframe/laravel-trend) where the two overlap, but it operates on a collection instead of an Eloquent builder.
 
 ## Requirements
 
-**PHP 8.0+** and **Composer 2.0+** installed.
+- PHP `^8` (8.0 or newer)
+- laravel 10 or 11 (`illuminate/contracts` and `illuminate/support`)
+- Composer 2
 
-## Installation & Setup
+These match the constraints in `composer.json`. The test workflow runs PHP 8.2 and 8.3 against laravel 10 and 11.
 
-You can install this package with composer using the following command:
+## Installation
 
 ```bash
 composer require jk-oster/laravel-collection-trend
 ```
 
-## Usage
+Package discovery registers `JkOster\CollectionTrend\CollectionTrendServiceProvider`. There is no config file to publish and no migration to run.
 
-To generate a trend for your collection of items, import the ``JkOster\CollectionTrend\CollectionTrend`` class and pass along a collectable.
-
-Example:
+## Quick Start
 
 ```php
-// Totals per month
-$trend = CollectionTrend::make($collectable)
+use App\Models\Order;
+use JkOster\CollectionTrend\CollectionTrend;
+
+$trend = CollectionTrend::make(Order::query()->get())
     ->between(
-        start: now()->startOfYear(),
-        end: now()->endOfYear(),
+        start: now()->subMonths(11)->startOfMonth(),
+        end: now()->endOfMonth(),
     )
     ->perMonth()
     ->count();
 ```
 
-- [Detailed Usage Guide](./usage.md)
-- [Code Examples](./example.md)
+`$trend` is an `Illuminate\Support\Collection` with one `CollectionTrendValue` per month, including months without orders. Each value has a string `date` and an `aggregate`.
 
-## Compatibility with Flowframe/Laravel-Trend API
+## Next steps
 
-The interface of the package is to the biggest part compatible with the [Laravel-Trend](https://github.com/Flowframe/Laravel-Trend) package. You only need to exchange the ``Trend::model($model)`` calls with ``CollectionTrend::make($collectable)``.
+- [Usage](usage.md) covers every method and edge case.
+- [Examples](example.md) turns a trend into JSON or a Blade table.
+- [Reference](reference.md) lists the public API.
+- [Limitations](limitations.md) covers collection input, memory, date parsing, and the differences from flowframe/laravel-trend.
+
+## Compatibility
+
+The method names overlap, but this is not a drop-in replacement. The start methods are `make()` and `collect()` instead of `model()` and `query()`, and `average()` is called `avg()`. The [limitations page](limitations.md) lists the rest.
 
 ## License
 
-The MIT License (MIT). Please see [License File](../LICENSE.md) for more information.
+The MIT License (MIT). See [LICENSE.md](https://github.com/jk-oster/laravel-collection-trend/blob/main/LICENSE.md).
 
 ## Credits
 
-Thanks to the creators of [flowframe/laravel-trend](https://github.com/Flowframe/laravel-trend) for inspiration.
+Thanks to the creators of [flowframe/laravel-trend](https://github.com/Flowframe/laravel-trend) for the API this package follows.
 
 - [Jakob Osterberger](https://github.com/jk-oster)
 - [All Contributors](https://github.com/jk-oster/laravel-collection-trend/contributors)

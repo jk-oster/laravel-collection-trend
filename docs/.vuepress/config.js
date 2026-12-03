@@ -11,9 +11,10 @@ export default defineUserConfig({
   bundler: viteBundler(),
   theme: defaultTheme({
     navbar: [
-      // { text: 'Installation', link: '/#installation-setup' },
-      // { text: 'Usage', link: '/usage.html' },
-      // { text: 'Examples', link: '/example.html' },
+      { text: 'Guide', link: '/' },
+      { text: 'Usage', link: '/usage.html' },
+      { text: 'Reference', link: '/reference.html' },
+      { text: 'Limitations', link: '/limitations.html' },
       { text: 'Author', link: 'https://jakobosterberger.com' },
       { text: 'Blog', link: 'https://jakobosterberger.com/posts' }
     ],
@@ -28,6 +29,8 @@ export default defineUserConfig({
       '/README.md',
       '/usage.md',
       '/example.md',
+      '/reference.md',
+      '/limitations.md',
     ],
     home: '/',
     colorMode: 'auto',
