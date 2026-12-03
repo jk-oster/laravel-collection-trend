@@ -350,7 +350,19 @@ class CollectionTrendTest extends TestCase
         ], $trend);
     }
 
-    public function test_collection_trend_exception(): void {}
+    public function test_unsupported_aggregate_throws_invalid_argument_exception(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Unsupported aggregate function: bogus');
+
+        CollectionTrend::make(self::$collection)
+            ->between(
+                start: Carbon::parse('2022-01-02'),
+                end: Carbon::parse('2022-01-05'),
+            )
+            ->perDay()
+            ->aggregate('value', 'bogus');
+    }
 
     public function test_collection_trend_date_column_closure(): void
     {
