@@ -8,9 +8,15 @@ import matomoPlugin from 'vuepress-plugin-matomo'
 const isProd = process.env.NODE_ENV === 'production'
 
 export default defineUserConfig({
-  bundler: viteBundler(),
+  bundler: viteBundler({
+    viteOptions: {
+      ssr: {
+        noExternal: true,
+      },
+    },
+  }),
   theme: defaultTheme({
-    navbar: [
+    nav: [
       { text: 'Guide', link: '/' },
       { text: 'Usage', link: '/usage.html' },
       { text: 'Examples', link: '/example.html' },
@@ -27,11 +33,11 @@ export default defineUserConfig({
     editLinkText: 'Edit this page on GitHub',
     sidebarDepth: 2,
     sidebar: [
-      '/README.md',
-      '/usage.md',
-      '/example.md',
-      '/reference.md',
-      '/limitations.md',
+      { text: 'Collection Trend for laravel', link: '/' },
+      { text: 'Usage', link: '/usage.html' },
+      { text: 'Examples', link: '/example.html' },
+      { text: 'API Reference', link: '/reference.html' },
+      { text: 'Limitations', link: '/limitations.html' },
     ],
     home: '/',
     colorMode: 'auto',
@@ -45,7 +51,7 @@ export default defineUserConfig({
   }),
 
   lang: 'en-US',
-  title: 'Collection Trend for Laravel',
+  title: 'Collection Trend for laravel',
   description: 'Generate trends from collections. Easily create charts or reports.',
   base: '/laravel-collection-trend/',
 
@@ -65,4 +71,11 @@ export default defineUserConfig({
         })
       : [],
   ],
+
+  // the pinned theme reads the page type from `type`; keep the home layout
+  extendsPage(page) {
+    if (page.path === '/' && page.frontmatter.home === true) {
+      page.frontmatter.type = 'home'
+    }
+  },
 });
