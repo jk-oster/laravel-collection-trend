@@ -28,6 +28,8 @@ $trend = CollectionTrend::make($orders)
 
 Aggregation happens in PHP. The database only filters and returns rows. A large table with a narrow result set is fine; a large table with a wide result set is not.
 
+If you want to query the database directly, one alternative is [flowframe/laravel-trend](https://github.com/Flowframe/laravel-trend). It accepts an Eloquent builder and runs the aggregation in SQL.
+
 ## Memory
 
 The instance keeps the whole input collection. Filtering, grouping, and mapping create intermediate collections, and the placeholder series adds one object per interval step. Peak memory grows with the number of items plus buckets.
