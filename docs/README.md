@@ -37,11 +37,11 @@ It follows the API of [flowframe/laravel-trend](https://github.com/Flowframe/lar
 
 ## Requirements
 
-- PHP `^8` (8.0 or newer)
-- laravel 10 or 11 (`illuminate/contracts` and `illuminate/support`)
+- PHP `^8.3` (8.3 or newer)
+- laravel 13 (`illuminate/contracts` and `illuminate/support`)
 - Composer 2
 
-The PHP and laravel constraints match `composer.json`. The test workflow runs PHP 8.2 and 8.3 against laravel 10 and 11.
+The PHP and laravel constraints match `composer.json`. The test workflow runs PHP 8.3 and 8.4 against laravel 13.
 
 ## Installation
 

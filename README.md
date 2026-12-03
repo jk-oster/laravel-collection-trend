@@ -11,14 +11,14 @@ Collection Trend turns a laravel collection into a dated series with one point p
 
 The constraints from `composer.json`:
 
-- PHP `^8` (8.0 or newer)
-- `illuminate/contracts` `^10.0` or `^11.0`
-- `illuminate/support` `^10` or `^11`
-- `spatie/laravel-package-tools` `^1.16`
+- PHP `^8.3` (8.3 or newer)
+- `illuminate/contracts` `^13.0`
+- `illuminate/support` `^13.0`
+- `spatie/laravel-package-tools` `^1.93`
 
 Install with Composer 2.
 
-The test workflow covers PHP 8.2 and 8.3 with laravel 10 and 11.
+The test workflow covers PHP 8.3 and 8.4 with laravel 13.
 
 ## Installation
 
