@@ -13,6 +13,7 @@ export default defineUserConfig({
     navbar: [
       { text: 'Guide', link: '/' },
       { text: 'Usage', link: '/usage.html' },
+      { text: 'Examples', link: '/example.html' },
       { text: 'Reference', link: '/reference.html' },
       { text: 'Limitations', link: '/limitations.html' },
       { text: 'Author', link: 'https://jakobosterberger.com' },
