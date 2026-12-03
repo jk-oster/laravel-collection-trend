@@ -10,6 +10,7 @@ use Error;
 use Illuminate\Support\Collection;
 use JkOster\CollectionTrend\CollectionTrendValue as TrendValue;
 
+/** @phpstan-consistent-constructor */
 class CollectionTrend implements ITrend
 {
     public string $interval;
@@ -120,10 +121,6 @@ class CollectionTrend implements ITrend
             $itemDate = Carbon::parse($itemDate);
         }
 
-        if (! $itemDate instanceof CarbonInterface) {
-            throw new Error('Invalid date format.');
-        }
-
         return $itemDate;
     }
 
@@ -216,10 +213,6 @@ class CollectionTrend implements ITrend
 
         // Apply aggregation function
         $aggregated = $groupedValuesWithinDateRange->map(function ($group) use ($aggregate) {
-            if (! $group instanceof Collection) {
-                $group = collect($group);
-            }
-
             if ($aggregate instanceof Closure) {
                 $aggregatedValue = $aggregate($group);
 
@@ -227,7 +220,6 @@ class CollectionTrend implements ITrend
             }
 
             /** @var string $aggregate */
-            /** @var Collection $items */
 
             return match ($aggregate) {
                 'sum' => $group->sum(),
