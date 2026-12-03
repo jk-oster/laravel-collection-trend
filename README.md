@@ -1,163 +1,115 @@
-
-# Collection Trend for Laravel
+# Collection Trend for laravel
 
 [![Latest Version on Packagist](https://img.shields.io/packagist/v/jk-oster/laravel-collection-trend.svg?style=flat-square)](https://packagist.org/packages/jk-oster/laravel-collection-trend)
 [![GitHub Tests Action Status](https://img.shields.io/github/actions/workflow/status/jk-oster/laravel-collection-trend/run-tests.yml?branch=main&label=tests&style=flat-square)](https://github.com/jk-oster/laravel-collection-trend/actions?query=workflow%3Arun-tests+branch%3Amain)
 [![GitHub Code Style Action Status](https://img.shields.io/github/actions/workflow/status/jk-oster/laravel-collection-trend/fix-php-code-style-issues.yml?branch=main&label=code%20style&style=flat-square)](https://github.com/jk-oster/laravel-collection-trend/actions?query=workflow%3A"Fix+PHP+code+style+issues"+branch%3Amain)
 [![Total Downloads](https://img.shields.io/packagist/dt/jk-oster/laravel-collection-trend.svg?style=flat-square)](https://packagist.org/packages/jk-oster/laravel-collection-trend)
 
+Collection Trend turns a laravel collection into a dated series with one point per interval. Missing buckets are filled, so the result can feed a chart or a report without extra cleanup. It works on arrays and `Collection` instances, including query results you have already loaded.
 
-Generate trends from collections. Easily create charts or reports.
+## Requirements
 
-For detailed examples checkout the [docs page](https://jk-oster.github.io/laravel-collection-trend/).
+The constraints from `composer.json`:
 
-## Why?
+- PHP `^8` (8.0 or newer)
+- `illuminate/contracts` `^10.0` or `^11.0`
+- `illuminate/support` `^10` or `^11`
+- `spatie/laravel-package-tools` `^1.16`
+- Composer 2 to install
 
-Most applications require charts or reports to be generated. Doing this over again, and again can be a painful process. That's why I've created a fluent Laravel package to solve this problem (inspired by [laravel-trend](https://github.com/Flowframe/laravel-trend)).
+The test workflow covers PHP 8.2 and 8.3 with laravel 10 and 11.
 
-## Installation & Setup
-
-You can install this package with composer using the following command:
+## Installation
 
 ```bash
 composer require jk-oster/laravel-collection-trend
 ```
 
-## Usage
+laravel discovers the service provider through the `extra.laravel.providers` entry in `composer.json`. There is no configuration file to publish and no migration to run.
 
-To generate a trend for your model, import the ``JkOster\CollectionTrend\CollectionTrend`` class and pass along a collectable.
-
-Example:
+## Quick Start
 
 ```php
-// Totals per month
-$trend = CollectionTrend::make($collectable)
+use Carbon\Carbon;
+use JkOster\CollectionTrend\CollectionTrend;
+
+$orders = [
+    ['created_at' => '2022-01-02', 'total' => 15],
+    ['created_at' => '2022-01-03', 'total' => 24],
+    ['created_at' => '2022-01-05', 'total' => 42],
+];
+
+$trend = CollectionTrend::make($orders)
     ->between(
-        start: now()->startOfYear(),
-        end: now()->endOfYear(),
+        start: Carbon::parse('2022-01-02'),
+        end: Carbon::parse('2022-01-05'),
     )
-    ->perMonth()
-    ->count();
+    ->perDay()
+    ->sum('total');
 
-// Average user weight where name starts with a over a span of 11 years, results are grouped per year
-$trend = CollectionTrend::make($collectable)
-    ->between(
-        start: now()->startOfYear()->subYears(10),
-        end: now()->endOfYear(),
-    )
-    ->perYear()
-    ->average('weight');
+$trend->map(fn ($point) => [$point->date, $point->aggregate])->all();
+
+// [
+//     ['2022-01-02', 15],
+//     ['2022-01-03', 24],
+//     ['2022-01-04', 0],
+//     ['2022-01-05', 42],
+// ]
 ```
 
-### Starting a trend
+There is no order on 2022-01-04, so the series contains `0` for that day. Every result is a `JkOster\CollectionTrend\CollectionTrendValue` with a string `date` and an `aggregate` value.
 
-You can either start a trend using ``::make()`` or ``::collect()``.
+## Features
 
-```php
-CollectionTrend::make($collectable)
-    ->between(...)
-    ->perDay()
-    ->count();
+- Start from an array or a `Collection` with `make()` or `collect()`.
+- Set inclusive bounds with `between()` and a Carbon instance for each side.
+- Group by minute, hour, day, week, month, or year with `perMinute()`, `perHour()`, `perDay()`, `perWeek()`, `perMonth()`, `perYear()`, or `interval('day')`.
+- Aggregate with `sum()`, `count()`, `median()`, `avg()`, `min()`, `max()`, or `aggregate()` with a Closure.
+- Read the date from a column or a Closure via `dateColumn()`.
+- Read the value from a column or a Closure passed to the aggregate method.
+- Fill gaps with `0` or with an `int` passed as the second aggregate argument.
+- Filter the collection with normal [Collection methods](https://laravel.com/docs/collections#available-methods) before creating the trend.
 
-CollectionTrend::collect($collectable)
-    ->between(...)
-    ->perDay()
-    ->count();
+## Compatibility with flowframe/laravel-trend
+
+The method names overlap, but this package is not a drop-in replacement.
+
+| Area | flowframe/laravel-trend | This package |
+| --- | --- | --- |
+| Start | `Trend::model()` or `Trend::query()` | `CollectionTrend::make()` or `::collect()` |
+| Input | Eloquent builder | array or `Collection` |
+| Average | `average('column')` | `avg('column')` |
+| Median | not provided | `median('column')` |
+| Week label | `Y-W`, for example `2022-52` | ISO week-year, for example `2021-W52` |
+| Value source | column name | column name or `Closure` |
+| Date source | column name | column name or `Closure` |
+| Missing buckets | always `0` | configurable `int` filler, except `count()` |
+
+The full list of differences is in [Limitations](docs/limitations.md).
+
+## Documentation
+
+- [Usage guide](docs/usage.md)
+- [Examples](docs/example.md)
+- [API reference](docs/reference.md)
+- [Limitations](docs/limitations.md)
+- Hosted docs: https://jk-oster.github.io/laravel-collection-trend/
+
+## Testing
+
+```bash
+composer test      # Pest test suite
+composer analyse   # PHPStan
+composer format    # Pint
 ```
-
-### Interval
-
-You can use the following aggregates intervals:
-
-```php
-perMinute()
-perHour()
-perDay()
-perMonth()
-perYear()
-```
-
-### Aggregates
-
-You can use the following aggregates:
-
-```php
-sum('column')
-average('column')
-median('column')
-max('column')
-min('column')
-count('*')
-```
-
-### Date Column
-
-By default, laravel-collection-trend assumes that the model on which the operation is being performed has a ``created_at`` date column. If your model uses a different column name for the date or you want to use a different one, you should specify it using the ``dateColumn(string|Closure $column)`` method.
-
-Example:
-
-```php
-CollectionTrend::make($collectable)
-    ->dateColumn('custom_date_column')
-    ->between(...)
-    ->perDay()
-    ->count();
-
-// Or using a closure
-
-CollectionTrend::collect($collectable)
-    ->dateColumn(fn ($item) => $item['custom_date_column'])
-    ->between(...)
-    ->perDay()
-    ->count();
-```
-
-This allows you to work with models that have custom date column names or when you want to analyze data based on a different date column.
-
-### Value Column
-
-By default laravel-collection-trend you have to specify the column that contains the values you want to aggregate in the aggregate method. Like the date column you can specify it using a ``string|Closure`` which you pass in the aggregate method.
-
-Example:
-
-```php
-CollectionTrend::make($collectable)
-    ->between(...)
-    ->perDay()
-    ->sum('value_column');
-
-// Or using a closure
-
-CollectionTrend::collect($collectable)
-    ->between(...)
-    ->perDay()
-    ->sum(fn ($item) => $item['value_column']);
-```
-
-### Empty Data Fillers
-
-By default laravel-collection-trend fills up missing data with the value ``0``. You can change this behavior by passing a ``int`` as second argument to the aggregate method.
-
-Example:
-
-```php
-CollectionTrend::make($collectable)
-    ->between(...)
-    ->perDay()
-    ->sum('value_column', -1);
-```
-
-## Compatibility with Flowframe/Laravel-Trend
-
-The interface of the package to the biggest part compatible with the [Laravel-Trend](https://github.com/Flowframe/Laravel-Trend) package. You only need to exchange the ```Trend::model($model)``` calls with ```CollectionTrend::make($collectable)```.
 
 ## License
 
-The MIT License (MIT). Please see [License File](LICENSE.md) for more information.
+The MIT License (MIT). See [LICENSE.md](LICENSE.md).
 
 ## Credits
 
-Thanks to the creators of [flowframe/laravel-trend](https://github.com/Flowframe/laravel-trend) for inspiration.
+Thanks to the creators of [flowframe/laravel-trend](https://github.com/Flowframe/laravel-trend) for the API this package follows.
 
 - [Jakob Osterberger](https://github.com/jk-oster)
-- [All Contributors](../../contributors)
+- [All Contributors](https://github.com/jk-oster/laravel-collection-trend/contributors)
