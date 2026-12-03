@@ -70,20 +70,7 @@ $orders = $orders->map(function ($order) {
 
 ## Interval alignment
 
-The placeholder series is built with `CarbonPeriod::between($start, $end)->interval("1 {$interval}")`. Each step adds one interval to the start date, so an unaligned start can skip a bucket.
-
-Weeks:
-
-```php
-CollectionTrend::make([])
-    ->between(Carbon::parse('2022-01-02'), Carbon::parse('2022-01-20'))
-    ->perWeek()
-    ->count();
-
-// 2021-W52, 2022-W01, 2022-W02
-```
-
-2022-01-02 is a Sunday, so the seven-day steps land on Sundays. The range reaches 2022-01-20, which is in ISO week 3, but there is no step in that week. Starting on Monday 2022-01-03 produces `2022-W01`, `2022-W02`, and `2022-W03`.
+Placeholder buckets start at the interval boundary that contains `$start`: the start of the minute, hour, day, ISO week (Monday), month, or year. `CarbonPeriod` then steps by one interval from that boundary, so the series is contiguous and no bucket is skipped.
 
 Months:
 
@@ -93,12 +80,23 @@ CollectionTrend::make([])
     ->perMonth()
     ->count();
 
-// 2022-01, 2022-03, 2022-04
+// 2022-01, 2022-02, 2022-03, 2022-04
 ```
 
-Adding one month to 2022-01-31 lands in March, so February is skipped. Starting on the first of the month avoids this.
+Weeks:
 
-Start week ranges on a Monday and month ranges on the first day. Days, hours, and minutes do not have this problem.
+```php
+CollectionTrend::make([])
+    ->between(Carbon::parse('2022-01-02'), Carbon::parse('2022-01-20'))
+    ->perWeek()
+    ->count();
+
+// 2021-W52, 2022-W01, 2022-W02, 2022-W03
+```
+
+Week buckets always start on Monday so they match the ISO week label. A Sunday start lands in the bucket that begins on the previous Monday.
+
+Alignment changes the labels, not the item filter. Both bounds stay exact, so an item before `$start` is excluded even when its bucket appears as a placeholder.
 
 ## Week labels
 
@@ -112,25 +110,30 @@ A missing or null date from a string column throws an `Error`:
 Invalid date column: "created_at". Defined date column did not match any column in the collection item or returned null.
 ```
 
-A Closure that returns `null` throws a different `Error`:
+A Closure that returns `null` throws the same `Error`, with `Closure` in place of the column name:
 
 ```text
-Object of class Closure could not be converted to string
+Invalid date column: Closure. Defined date column did not match any column in the collection item or returned null.
 ```
 
-The error path concatenates the Closure into the message, so the intended text is replaced. Check for `null` inside the Closure if that is possible.
+A value that is not a date string, an integer or float timestamp, a `DateTimeInterface`, or a `CarbonInterface` throws:
 
-Before either error, PHP emits a warning for an undefined array key or object property. `Error` is not an `Exception`, so `catch (Exception $e)` does not catch it.
+```text
+Invalid date column: Closure. Expected a date string or DateTimeInterface instance, array given.
+```
 
-## Count and filler
-
-`count()` ignores the `$filler` argument. `count('*', -1)` and `count('total', -1)` both use `0` for empty buckets. Call `aggregate(null, 'count', -1)` when a different filler is required.
+The quoted column name appears when the date comes from a string column. When the column name is missing, PHP emits a warning for the undefined array key or object property before the error. `Error` is not an `Exception`, so `catch (Exception $e)` does not catch it.
 
 ## Value typing
 
-Values pass through a return type of `int|float|bool|null` under weak typing. Numeric strings are converted. A non-numeric string becomes `true`, so `sum()` adds `1` instead of failing. Cast inside the Closure when the value type matters.
+Values are normalized to `int`, `float`, or `null` before aggregation:
 
-A Closure that returns an array or an object throws a `TypeError`.
+- `int` and `float` values are used as is.
+- Numeric strings such as `"12.5"` are converted to the matching number.
+- Booleans become `1` for `true` and `0` for `false`.
+- `null`, non-numeric strings, arrays, and objects become `null`.
+
+`sum()` adds `0` for a `null`. `avg()`, `median()`, `min()`, and `max()` ignore `null` values. `count('column')` still counts the item because it counts items in the bucket, not values. A non-numeric string therefore no longer turns into `true` or adds `1`.
 
 ## Compatibility with flowframe/laravel-trend
 
@@ -148,7 +151,7 @@ The packages share method names but not the full API.
 | Date alias | `dateAlias()` | not provided |
 | Value source | column name | column name or `Closure` |
 | Date source | column name | column name or `Closure` |
-| Missing buckets | always `0` | `int` filler, except `count()` |
+| Missing buckets | always `0` | `int` filler |
 | Database drivers | MySQL, MariaDB, SQLite, PostgreSQL | none, input is already loaded |
 
 A call like `Trend::model(Order::class)->perMonth()->average('total')` becomes:
@@ -162,9 +165,7 @@ CollectionTrend::make(Order::query()->get())
 
 The query now returns every row, so apply the filters and column selection before `get()`.
 
-## Facade alias
-
-`composer.json` registers the alias `CollectionTrend` for `JkOster\CollectionTrend\Facades\CollectionTrend`. That class is not present in `src/`, so the alias does not resolve. Import the class directly:
+The package registers no facade alias. Import the class directly:
 
 ```php
 use JkOster\CollectionTrend\CollectionTrend;

@@ -112,7 +112,7 @@ If you skip the interval, reading the uninitialized property throws an `Error`:
 Typed property JkOster\CollectionTrend\CollectionTrend::$interval must not be accessed before initialization
 ```
 
-The placeholder series steps by adding one interval to `start`. Start week ranges on a Monday and month ranges on the first day, otherwise a partial week or a month can be skipped. See [Limitations](limitations.md#interval-alignment).
+Bucket starts are aligned to the interval boundary: the start of the minute, hour, day, ISO week (Monday), month, or year that contains `start`. The series then steps by one interval, so no bucket is skipped. Filtering still uses the exact bounds. See [Limitations](limitations.md#interval-alignment).
 
 ## Aggregate
 
@@ -156,27 +156,28 @@ $trend = CollectionTrend::make($orders)
 // 2022-01-05 => 42
 ```
 
-The value passes through a return type of `int|float|bool|null` under weak typing. Numeric strings are converted, so `'12.5'` becomes `12.5`. A non-numeric string becomes `true`, so `sum()` adds `1` for it. Cast inside the Closure when that matters:
+The value is normalized to `int`, `float`, or `null` before it reaches the aggregate:
+
+- `int` and `float` values are kept.
+- Numeric strings such as `'12.5'` become the matching number.
+- `true` becomes `1` and `false` becomes `0`.
+- `null`, non-numeric strings, arrays, and objects become `null`.
+
+`sum()` adds `0` for a `null`, while `avg()`, `median()`, `min()`, and `max()` ignore it. Cast inside the Closure when you need a different interpretation:
 
 ```php
 ->sum(fn (array $order) => (int) $order['total'])
 ```
 
-Returning an array or an object from the Closure throws a `TypeError`.
-
 A missing value key raises a PHP warning and produces `null`. `sum()` treats it as `0`, `avg()` skips it, and `count('value')` still counts the item.
 
-### The count exception
+### Counting
 
-`count('*')` counts items and never reads a value column. It calls `aggregate(null, 'count', 0)`.
+`count('*')` counts items and never reads a value column. It calls `aggregate(null, 'count', $filler)`.
 
-`count('value')` also counts items. It reads the column because `aggregate()` maps values first, but the count does not care whether a value is `null`.
+`count('value')` also counts items. It reads the column because `aggregate()` maps values first, but the count does not care whether a value is `null` or non-numeric.
 
-Both count methods ignore the `$filler` argument and use `0` for empty buckets. `count('*', -1)` still produces `0`. If you need a different filler, call the underlying method:
-
-```php
-->aggregate(null, 'count', -1)
-```
+Both forms honor the `$filler` argument for empty buckets, so `count('*', -1)` and `count('value', -1)` produce `-1` for a bucket with no items.
 
 ### Aggregate with a Closure
 
@@ -228,7 +229,7 @@ A Closure can build a date from several fields:
 ->dateColumn(fn (array $event) => Carbon::parse($event['day'].' '.$event['time']))
 ```
 
-The value must be a `CarbonInterface` or something `Carbon::parse()` accepts. An unparseable string throws `Carbon\Exceptions\InvalidFormatException`.
+The value must be a `CarbonInterface`, a `DateTimeInterface`, a date string, or an integer or float timestamp. An unparseable string throws `Carbon\Exceptions\InvalidFormatException`.
 
 A missing string column raises a PHP warning and then throws an `Error`:
 
@@ -236,13 +237,19 @@ A missing string column raises a PHP warning and then throws an `Error`:
 Invalid date column: "created_at". Defined date column did not match any column in the collection item or returned null.
 ```
 
-A Closure that returns `null` throws a different `Error`:
+A Closure that returns `null` throws the same `Error`, with `Closure` in place of the column name:
 
 ```text
-Object of class Closure could not be converted to string
+Invalid date column: Closure. Defined date column did not match any column in the collection item or returned null.
 ```
 
-The error message tries to print the Closure, so the intended message is lost. This is a known defect; validate the Closure result yourself if `null` is possible. See [Limitations](limitations.md#date-column-errors).
+A Closure that returns an unsupported type throws:
+
+```text
+Invalid date column: Closure. Expected a date string or DateTimeInterface instance, array given.
+```
+
+See [Limitations](limitations.md#date-column-errors).
 
 These are `Error` instances, not `Exception` instances. A `catch (Exception $e)` block does not catch them.
 
@@ -333,7 +340,7 @@ $paidOrders = Order::query()->where('status', 'paid')->get();
 | Case | Behavior |
 | --- | --- |
 | Empty collection | One point per interval step, all with the filler. |
-| Span shorter than the interval | One point, labelled with the start of the containing bucket. A range from `00:10` to `00:40` with `perHour()` produces `2022-01-02 00:00`. |
+| Span shorter than the interval | One point, labelled with the aligned start of the containing bucket. A range from `00:10` to `00:40` with `perHour()` produces `2022-01-02 00:00`. |
 | `end` before `start` | No placeholders are generated. Carbon swaps the bounds for filtering, so matching items still appear but gaps are not filled. |
 | No `between()` | `Error` when the aggregate reads the uninitialized `$start` property. |
 | No interval | `Error` when the aggregate reads the uninitialized `$interval` property. |
@@ -341,7 +348,8 @@ $paidOrders = Order::query()->where('status', 'paid')->get();
 | Unknown aggregate name | `InvalidArgumentException` from `aggregate()`. |
 | Unparseable date | `Carbon\Exceptions\InvalidFormatException`. |
 | Missing date key | PHP warning, then `Error` with the invalid date column message. |
-| Closure date returns `null` | `Error` about converting a Closure to string. |
+| Closure date returns `null` | `Error` with the invalid date column message and `Closure` as the column name. |
+| Closure date returns an array or object | `Error` stating the expected date value types. |
 | Missing value key | PHP warning and `null`; `sum()` uses `0`, `count()` counts the item. |
-| Non-numeric value | Converted to `true`; `sum()` adds `1`. Cast explicitly to avoid this. |
-| `count()` with a filler | The filler is ignored and `0` is used. |
+| Non-numeric value | Treated as `null`; `sum()` adds `0` and the other aggregates skip it. |
+| `count()` with a filler | The filler is used for empty buckets. |

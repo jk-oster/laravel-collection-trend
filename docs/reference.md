@@ -90,7 +90,7 @@ public function count(string|Closure $column = '*', int $filler = 0): Collection
 
 `aggregate()` accepts the aggregate name `sum`, `count`, `median`, `avg`, `min`, or `max`, or a Closure that receives the bucket values as a `Collection`. An unknown name throws `InvalidArgumentException`.
 
-The `$filler` argument has no effect in `count()`. Both `count('*')` and `count('column')` use `0` for empty buckets. See [Usage](usage.md#the-count-exception).
+Every aggregate, including `count()`, uses `$filler` for buckets with no items. See [Usage](usage.md#counting).
 
 ### Period and mapping helpers
 
@@ -99,7 +99,7 @@ public function getDatePeriod(): Collection
 public function mapValuesToDates(Collection $values, int $filler = 0): Collection
 ```
 
-`getDatePeriod()` returns the inclusive `CarbonPeriod` steps between `$start` and `$end` as a `Collection` of Carbon instances.
+`getDatePeriod()` returns the `CarbonPeriod` steps from the start of the bucket containing `$start` to `$end` as a `Collection` of Carbon instances. Bucket starts are aligned to the interval boundary, so the steps are contiguous.
 
 `mapValuesToDates()` turns a collection of aggregates keyed by formatted date into the final sorted series, merging placeholders with `$filler`. It is public for advanced use and is called by `aggregate()`.
 
@@ -164,6 +164,8 @@ Type-hint against `CollectionTrend` when you use Closures or fillers. A class th
 
 `JkOster\CollectionTrend\CollectionTrendServiceProvider` extends `Spatie\LaravelPackageTools\PackageServiceProvider` and registers the package name `laravel-collection-trend`. The calls for a config file, views, migration, and command are commented out.
 
+`composer.json` registers the provider under `extra.laravel.providers` and no facade alias. The class is used directly, not through a facade.
+
 `config/collection-trend.php` returns an empty array. The provider does not publish it, so the package has no configuration keys and no defaults to override.
 
 The `database/migrations/create_collection_trend_table.php.stub`, `database/factories/ModelFactory.php`, and `resources/views/.gitkeep` files are package scaffolding. Nothing registers them, and the package needs no table or view.
@@ -175,6 +177,6 @@ The `database/migrations/create_collection_trend_table.php.stub`, `database/fact
 | `Error` | Missing or null date column, invalid interval, uninitialized `$start`, `$end`, or `$interval`. |
 | `InvalidArgumentException` | Unknown aggregate name passed to `aggregate()`. |
 | `Carbon\Exceptions\InvalidFormatException` | A date value that `Carbon::parse()` cannot read. |
-| `TypeError` | A string passed to `between()`, or a Closure value that returns an array or object. |
+| `TypeError` | A string passed to `between()`. |
 
 `Error` does not extend `Exception`, so `catch (Exception $e)` misses it.

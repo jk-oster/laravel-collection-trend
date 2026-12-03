@@ -84,7 +84,7 @@ The method names overlap, but this package is not a drop-in replacement.
 | Week label | `Y-W`, for example `2022-52` | ISO week-year, for example `2021-W52` |
 | Value source | column name | column name or `Closure` |
 | Date source | column name | column name or `Closure` |
-| Missing buckets | always `0` | configurable `int` filler, except `count()` |
+| Missing buckets | always `0` | configurable `int` filler |
 
 The full list of differences is in [Limitations](docs/limitations.md).
 
