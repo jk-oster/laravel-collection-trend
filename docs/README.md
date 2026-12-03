@@ -41,7 +41,7 @@ It follows the API of [flowframe/laravel-trend](https://github.com/Flowframe/lar
 - laravel 10 or 11 (`illuminate/contracts` and `illuminate/support`)
 - Composer 2
 
-These match the constraints in `composer.json`. The test workflow runs PHP 8.2 and 8.3 against laravel 10 and 11.
+The PHP and laravel constraints match `composer.json`. The test workflow runs PHP 8.2 and 8.3 against laravel 10 and 11.
 
 ## Installation
 

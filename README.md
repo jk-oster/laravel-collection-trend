@@ -15,7 +15,8 @@ The constraints from `composer.json`:
 - `illuminate/contracts` `^10.0` or `^11.0`
 - `illuminate/support` `^10` or `^11`
 - `spatie/laravel-package-tools` `^1.16`
-- Composer 2 to install
+
+Install with Composer 2.
 
 The test workflow covers PHP 8.2 and 8.3 with laravel 10 and 11.
 
