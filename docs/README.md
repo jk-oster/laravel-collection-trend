@@ -8,7 +8,7 @@ timestamp: 2026-12-03T18:00:00+01:00
 home: true
 heroText: Collection Trend for laravel
 tagline: One dated point per interval, with missing buckets filled.
-footer: "Made by <a href='https://jakobosterberger.com'>Jakob Osterberger</a> (c) 2026"
+footer: "Made with ❤️ by <a href='https://jakobosterberger.com'>Jakob Osterberger</a> © 2024. All Rights Reserved."
 footerHtml: true
 actions:
   - text: Get Started
